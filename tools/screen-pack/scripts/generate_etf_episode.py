@@ -365,21 +365,34 @@ def _weekly_points(group: dict) -> list[dict]:
     return rows
 
 
-def _slide(index: int, total: int, title: str, tag: str, script: str, chart_i: int) -> str:
+def _heads_caption(group: dict, asof: str) -> str:
+    members = group["members"]
+    names = "、".join("%s %s" % (item["name"], item["code"]) for item in members)
+    return "最新一周（截至 %s）%d 只：%s" % (asof, len(members), names)
+
+
+def _heads_script_line(group: dict) -> str:
+    names = "、".join("%s %s" % (item["name"], item["code"]) for item in group["members"])
+    return "最新一周入选的是%s。" % names
+
+
+def _slide(index: int, total: int, title: str, tag: str, script: str, chart_i: int, heads: str = "") -> str:
     script_attr = html.escape(script, quote=True).replace("\n", "&#10;")
     box = (
         '<div class="chart-box with-range" data-i="%d">'
         '<canvas class="plot"></canvas><canvas class="range"></canvas></div>'
     ) % chart_i
+    heads_html = '<p class="heads">%s</p>' % html.escape(heads) if heads else ""
     return (
         '<section class="slide slide-chart" id="slide-%d" data-page="%d" data-title="%s" data-script="%s">'
-        '<div class="slide-inner"><h2>%s</h2><div class="panel">%s</div></div></section>'
+        '<div class="slide-inner"><h2>%s</h2>%s<div class="panel">%s</div></div></section>'
     ) % (
         index,
         index,
         html.escape(title, quote=True),
         script_attr,
         html.escape(title),
+        heads_html,
         box,
     )
 
@@ -387,22 +400,27 @@ def _slide(index: int, total: int, title: str, tag: str, script: str, chart_i: i
 def _pages(groups: list[dict]) -> tuple[list[dict], list[dict]]:
     slides = []
     charts = []
+    asof = pd.Timestamp(groups[0]["asof"]).strftime("%Y-%m-%d")
     for group in groups:
         label = group["label"]
         index_name = group["index_name"]
         market = group["market_name"]
         flow = group["flow"]["text"]
         points = _weekly_points(group)
+        heads = _heads_caption(group, asof)
+        spoken = _heads_script_line(group)
         slides.append(
             {
                 "title": "%s持有规模" % label,
                 "tag": "占%s总市值" % market,
+                "heads": heads,
                 "script": (
                     "这一页是%s头部 ETF 的持有规模。\n"
                     "蓝线是基金份额乘收盘价，除以%s总市值。头部按当周规模重选。\n"
                     "总市值大约从 2022 年起才有，所以这张图从那时候画。\n"
+                    "%s\n"
                     "只描述位置，不给操作建议。数据仅供参考。"
-                ) % (label, market),
+                ) % (label, market, spoken),
             }
         )
         charts.append(
@@ -419,9 +437,10 @@ def _pages(groups: list[dict]) -> tuple[list[dict], list[dict]]:
             {
                 "title": "%s基金份额" % label,
                 "tag": "当周头部合计",
+                "heads": heads,
                 "script": (
-                    "这一页只看%s的基金份额。\n%s\n份额上升是申购，下降是赎回，不含价格涨跌。数据仅供参考。"
-                ) % (label, flow),
+                    "这一页只看%s的基金份额。\n%s\n%s\n份额上升是申购，下降是赎回，不含价格涨跌。数据仅供参考。"
+                ) % (label, flow, spoken),
             }
         )
         charts.append(
@@ -439,11 +458,13 @@ def _pages(groups: list[dict]) -> tuple[list[dict], list[dict]]:
             {
                 "title": "%s申购异动" % label,
                 "tag": "周净申购",
+                "heads": heads,
                 "script": (
                     "这一页看%s头部的周净申购。\n"
                     "深红是指数下跌时多只一起大额申购，橙色是上涨时仍多只同步，绿色是大额赎回。\n"
+                    "%s\n"
                     "份额看不出账户，不能据此认定是某一家机构。数据仅供参考。"
-                ) % label,
+                ) % (label, spoken),
             }
         )
         charts.append(
@@ -467,7 +488,7 @@ def _pages(groups: list[dict]) -> tuple[list[dict], list[dict]]:
 
 def _render_episode(slides: list[dict], charts: list[dict], asof: str, out: Path, note: str) -> Path:
     body = "\n".join(
-        _slide(i, len(slides), page["title"], page.get("tag") or "", page["script"], i - 1)
+        _slide(i, len(slides), page["title"], page.get("tag") or "", page["script"], i - 1, page.get("heads") or "")
         for i, page in enumerate(slides, start=1)
     )
     template = _load_deck_template()
@@ -477,6 +498,12 @@ def _render_episode(slides: list[dict], charts: list[dict], asof: str, out: Path
         raise RuntimeError("deck template markers missing")
     html_text = template[: start + len('<div class="deck" id="deck">')] + "\n" + body + "\n" + template[end:]
     html_text = html_text.replace("__NAME__", "头部ETF").replace("__CODE__", "十二张图").replace("__ASOF__", asof)
+    html_text = html_text.replace(
+        "</head>",
+        "<style>.slide-chart .heads{flex:0 0 auto;margin:0;padding:0 8px 2px;text-align:center;"
+        "width:100%;font-size:.62rem;line-height:1.35;color:#444;font-weight:400;}</style>\n</head>",
+        1,
+    )
     html_text = html_text.replace('<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>', "")
     data = json.dumps(charts, ensure_ascii=False).replace("<", "\\u003c")
     extra = (

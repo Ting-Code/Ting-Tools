@@ -22,8 +22,8 @@ from market import fetch_boards_daily_amount, fetch_daily, fetch_index_daily  # 
 
 # 通达信基金日线按 3 位小数存储，现有读法按 2 位小数解析，价格放大了 10 倍。
 PRICE_SCALE = 10.0
-HEAD_RATIO = 0.10
-HEAD_LIMIT = 4
+HEAD_RATIO = 0.02
+HEAD_LIMIT = 8
 HISTORY_START = "2022-01-01"
 ANOMALY_START = "2013-01-04"
 
