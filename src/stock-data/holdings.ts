@@ -259,11 +259,15 @@ function parseSzseFundXlsx(buf: Buffer): SzseShareRow[] {
     const code = String(r[1] ?? '').replace(/\D/g, '').padStart(6, '0');
     const shares = Number(String(r[3] ?? '').replace(/,/g, ''));
     if (!code || !/^\d{6}$/.test(code) || !Number.isFinite(shares)) continue;
-    const date = dateRaw.includes('-')
-      ? dateRaw.slice(0, 10)
-      : dateRaw.length === 8
-        ? `${dateRaw.slice(0, 4)}-${dateRaw.slice(4, 6)}-${dateRaw.slice(6, 8)}`
-        : dateRaw;
+    let date = dateRaw;
+    if (dateRaw.includes('-')) date = dateRaw.slice(0, 10);
+    else if (/^\d{8}$/.test(dateRaw)) date = `${dateRaw.slice(0, 4)}-${dateRaw.slice(4, 6)}-${dateRaw.slice(6, 8)}`;
+    else if (/^\d+(\.\d+)?$/.test(dateRaw)) {
+      // Excel serial day (1899-12-30 epoch, matching openpyxl/akshare)
+      const serial = Number(dateRaw);
+      const ms = Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000;
+      date = new Date(ms).toISOString().slice(0, 10);
+    }
     out.push({ date, code, shares });
   }
   return out;

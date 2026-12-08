@@ -1,10 +1,9 @@
 /**
- * 外网补 ETF 周份额：优先 TS ensureWeeks（上交所+caps）；深市分段 CSV 仍可用 Python。
- *   npx tsx src/stock-screener/scripts/etf-share-refresh.ts
- *   npx tsx src/stock-screener/scripts/etf-share-refresh.ts --python
+ * 外网补 ETF 周份额：TS ensureWeeks（沪）+ ensureSzse（深）；--python 仍转发全量 Python。
  */
 import { GROUPS, weeklyOhlc } from '../etf-share-offline.js';
 import { ensureWeeks } from '../etf-ensure-weeks.js';
+import { ensureSzse } from '../etf-ensure-szse.js';
 import { ETF_SHARE_NETWORK_STATUS, refreshEtfShareViaPython } from '../etf-share-network.js';
 import { findRepoRoot } from '../../shared/paths.js';
 import { loadSecurityNames } from '../../stock-data/names.js';
@@ -18,22 +17,33 @@ async function refreshTs(): Promise<number> {
   const repoRoot = findRepoRoot();
   const names = loadSecurityNames();
   const shCodes = new Set<string>();
+  const szCodes = new Set<string>();
   for (const spec of GROUPS) {
     for (const [code, name] of names) {
-      if (name.includes(spec.token) && isSh(code)) shCodes.add(code);
+      if (!name.includes(spec.token)) continue;
+      (isSh(code) ? shCodes : szCodes).add(code);
     }
   }
-  // weekly dates from index OHLC (same as offline builder)
   const dates = new Set<string>();
   for (const spec of GROUPS) {
     const daily = fetchIndexDaily(spec.index, { startDate: '2013-01-01' });
     for (const b of weeklyOhlc(daily)) dates.add(b.date);
   }
   const sorted = [...dates].sort();
-  console.log(JSON.stringify({ ...ETF_SHARE_NETWORK_STATUS, mode: 'ts-ensure-weeks', sh: shCodes.size, days: sorted.length }));
+  console.log(
+    JSON.stringify({
+      ...ETF_SHARE_NETWORK_STATUS,
+      mode: 'ts-ensure-weeks+szse',
+      sh: shCodes.size,
+      sz: szCodes.size,
+      days: sorted.length,
+    }),
+  );
   const n = await ensureWeeks(sorted, [...shCodes].sort(), { repoRoot });
-  console.log(`TS ensureWeeks done, touched/attempted ${n} missing days`);
-  // rebuild offline page is caller's job
+  console.log(`TS ensureWeeks done, attempted ${n} missing days`);
+  const end = sorted.at(-1) || new Date().toISOString().slice(0, 10);
+  const sz = await ensureSzse([...szCodes].sort(), '2013-01-03', end, repoRoot);
+  console.log(`TS ensureSzse done`, sz.stats);
   return 0;
 }
 
@@ -50,7 +60,7 @@ async function main(): Promise<number> {
   try {
     return await refreshTs();
   } catch (e) {
-    console.error('TS ensureWeeks 失败，可加 --python 回退：', e instanceof Error ? e.message : e);
+    console.error('TS 刷新失败，可加 --python 回退：', e instanceof Error ? e.message : e);
     return 1;
   }
 }

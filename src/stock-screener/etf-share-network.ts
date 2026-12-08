@@ -1,15 +1,15 @@
 /**
  * ETF 周份额外网补齐边界。
- * TS：`etf-ensure-weeks` / `holdings.fetchSseEtfShares`+`fetchBoardCaps`（沪市周包+caps）。
- * 深市 szse 分段 CSV、全量 Python 编排：`--python` 仍转发 etf_market_share.py。
+ * TS：ensureWeeks（沪市+caps）+ ensureSzse（深市分段 CSV）。
+ * --python：仍转发 etf_market_share.py 全量编排。
  */
 export const ETF_SHARE_NETWORK_STATUS = {
   migrated: 'partial',
   offline: 'src/stock-screener/etf-share-offline.ts',
-  tsRefresh: 'src/stock-screener/etf-ensure-weeks.ts (SSE shares + board caps)',
-  pythonRefresh: 'tools/stock-screener/scripts/etf_market_share.py（含深市 szse 分段）',
+  tsRefresh: 'etf-ensure-weeks + etf-ensure-szse',
+  pythonRefresh: 'tools/stock-screener/scripts/etf_market_share.py',
   pythonCli: 'npm run ting -- screener etf-share --refresh --python',
-  note: '默认 --refresh 走 TS ensureWeeks；深市补历史 CSV 用 --python。',
+  note: '默认 --refresh 走 TS（沪+深）；完整旧编排可用 --python。',
 } as const;
 
 import { spawnSync } from 'node:child_process';

@@ -3,6 +3,7 @@ import { parquetReadObjects, asyncBufferFromFile } from 'hyparquet';
 import { code6 } from './codes.js';
 import { gbbqParquetPath, tdxGbbq } from './paths.js';
 import type { XdxrEvent } from './types.js';
+import { loadGbbqNative } from './gbbq-native.js';
 
 function toNum(v: unknown): number {
   if (typeof v === 'bigint') return Number(v);
@@ -13,7 +14,6 @@ function toNum(v: unknown): number {
 
 function toDateIso(v: unknown): string | null {
   if (v instanceof Date && !Number.isNaN(v.getTime())) {
-    // parquet timestamps are UTC midnight; use UTC Y-M-D to match Python calendar date
     return v.toISOString().slice(0, 10);
   }
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10);
@@ -25,13 +25,9 @@ function toDateIso(v: unknown): string | null {
 }
 
 let cached: XdxrEvent[] | null = null;
+let cachedSource: string | null = null;
 
-/**
- * 读取 Python 已解密的 gbbq.parquet（tools/stock-data/cache/tdx/）。
- *
- * 默认仍读 parquet。原生解密见 gbbq-native.ts（pytdx 同款密钥）；对照通过后可切换。
- * 官方口径不变；不要删 Python load_gbbq。
- */
+/** 读取 Python 已解密的 gbbq.parquet（tools/stock-data/cache/tdx/）。 */
 export async function loadGbbqFromParquet(parquetPath?: string): Promise<XdxrEvent[]> {
   const p = parquetPath ?? gbbqParquetPath();
   if (!fs.existsSync(p)) {
@@ -62,10 +58,35 @@ export async function loadGbbqFromParquet(parquetPath?: string): Promise<XdxrEve
   return out;
 }
 
+/**
+ * 加载 gbbq。
+ * 默认 native 解密通达信 gbbq；失败回退 parquet。
+ * TDX_GBBQ_SOURCE=parquet 强制只读 parquet；=native 强制原生。
+ */
 export async function loadGbbqCached(): Promise<XdxrEvent[]> {
   if (cached) return cached;
-  cached = await loadGbbqFromParquet();
-  return cached;
+  const prefer = (process.env.TDX_GBBQ_SOURCE || 'native').toLowerCase();
+  if (prefer === 'parquet') {
+    cached = await loadGbbqFromParquet();
+    cachedSource = 'parquet';
+    return cached;
+  }
+  try {
+    const src = tdxGbbq();
+    if (!src) throw new Error('无通达信 gbbq 源文件');
+    cached = loadGbbqNative(src);
+    cachedSource = 'native';
+    return cached;
+  } catch (err) {
+    console.error('[gbbq] native 失败，回退 parquet:', err instanceof Error ? err.message : err);
+    cached = await loadGbbqFromParquet();
+    cachedSource = 'parquet-fallback';
+    return cached;
+  }
+}
+
+export function gbbqLoadSource(): string | null {
+  return cachedSource;
 }
 
 export async function loadXdxr(code: string, category: number | null = 1): Promise<XdxrEvent[]> {
@@ -78,4 +99,5 @@ export async function loadXdxr(code: string, category: number | null = 1): Promi
 
 export function clearGbbqCache(): void {
   cached = null;
+  cachedSource = null;
 }

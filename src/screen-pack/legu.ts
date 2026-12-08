@@ -121,8 +121,8 @@ export async function fetchIndexPbLg(symbol: string): Promise<Array<{ date: stri
   const out: Array<{ date: string; pb: number }> = [];
   for (const r of rows) {
     const date = toDateIso(r.date);
-    // common field names in lg pb payload
-    const pb = Number(r.addTtmPb ?? r.pb ?? r.addPb ?? r.ttmPb);
+    // akshare stock_index_pb_lg: addPb=市净率, pb=等权市净率, middlePb=中位数
+    const pb = Number(r.addPb ?? r.addTtmPb);
     if (!date || !Number.isFinite(pb)) continue;
     out.push({ date, pb });
   }
@@ -167,6 +167,7 @@ export async function fetchMarketPeLg(symbol: string): Promise<Array<{ date: str
 export async function fetchMarketPbLg(symbol: string): Promise<Array<{ date: string; pb: number }>> {
   const indexCode = MARKET_ID[symbol];
   if (!indexCode) throw new Error(`不支持的市场 PB: ${symbol}`);
+  // 科创版 PE 有专用 get-ke-chuang-ban-pe；PB 仍走 index-basic-pb（专用 PB 接口 404）
   const page =
     symbol === '科创版'
       ? 'https://legulegu.com/stockdata/ke-chuang-ban-pb'
@@ -178,7 +179,8 @@ export async function fetchMarketPbLg(symbol: string): Promise<Array<{ date: str
   const out: Array<{ date: string; pb: number }> = [];
   for (const r of rows) {
     const date = toDateIso(r.date);
-    const pb = Number(r.addTtmPb ?? r.pb ?? r.addPb);
+    // akshare stock_market_pb_lg: addPb=市净率
+    const pb = Number(r.addPb ?? r.addTtmPb);
     if (!date || !Number.isFinite(pb)) continue;
     out.push({ date, pb });
   }
