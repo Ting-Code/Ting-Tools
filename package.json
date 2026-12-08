@@ -1,0 +1,48 @@
+{
+  "name": "ting-tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ting-Tools 自用工具。TypeScript 迁移中（阶段1-3完成，页面生成仍多走 Python）；Python 保留作对照。",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "ting": "./bin/ting.mjs"
+  },
+  "scripts": {
+    "ting": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "compare:day": "tsx src/stock-data/scripts/compare-day.ts",
+    "dump:day": "tsx src/stock-data/scripts/dump-day.ts",
+    "compare:analysis": "tsx src/stock-screener/scripts/compare-analysis.ts",
+    "analyze:symbol": "tsx src/stock-screener/scripts/analyze-symbol.ts",
+    "compare:etf-heads": "tsx src/stock-screener/scripts/compare-etf-heads.ts",
+    "english:generate": "tsx src/english-pack/cli.ts generate",
+    "speak:generate": "tsx src/speak-pack/cli.ts generate",
+    "interactive:generate": "tsx src/interactive-pack/cli.ts generate",
+    "interactive:validate": "tsx src/interactive-pack/cli.ts validate",
+    "interactive:specs": "tsx src/interactive-pack/cli.ts specs",
+    "trends:compare": "tsx src/platform-trends/scripts/compare-analyze.ts",
+    "compare:div-yield": "tsx src/stock-screener/scripts/compare-div-yield.ts",
+    "div-yield": "tsx src/stock-screener/scripts/div-yield.ts",
+    "compare:indicators": "tsx src/stock-screener/scripts/compare-indicators.ts",
+    "compare:stock-snapshot": "tsx src/screen-pack/scripts/compare-stock-snapshot.ts",
+    "screener:run": "tsx src/stock-screener/scripts/run-screener.ts",
+    "english:serve": "tsx src/english-pack/cli.ts serve",
+    "speak:serve": "tsx src/speak-pack/cli.ts serve",
+    "compare:valuation-page": "tsx src/stock-screener/scripts/compare-valuation-page.ts",
+    "compare:market-panel": "tsx src/stock-screener/scripts/compare-market-panel.ts",
+    "screener:low-valuation": "tsx src/stock-screener/scripts/low-valuation.ts",
+    "valuation:group": "tsx src/stock-screener/scripts/generate-valuation-group.ts",
+    "screen:data": "tsx src/screen-pack/scripts/generate-stock-data.ts",
+    "screen:html": "tsx src/screen-pack/scripts/generate-stock-html.ts",
+    "trends:fetch": "tsx src/platform-trends/scripts/fetch-trends.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "hyparquet": "^1.34.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

@@ -69,6 +69,90 @@ python scripts/generate_practice.py courses/frontend-workplace.json
 python scripts/serve_practice.py --port 8781
 ```
 
+## 统一 CLI
+
+在仓库根目录可以用一个入口调用各工具，子命令只是转发到 `tools/` 下现有脚本，参数原样传递，不改生成口径和输出位置。原来的 `cd tools/<工具> && python scripts/...` 用法不变。
+
+```bash
+python -m ting_tools --help
+python ting.py --help          # 等价的根目录启动器
+python -m ting_tools screen --help
+```
+
+| 统一 CLI（仓库根） | 原命令 |
+| --- | --- |
+| `python -m ting_tools screen stock <名称或代码>` | `cd tools/screen-pack && python scripts/generate_stock_html.py <名称或代码>` |
+| `python -m ting_tools screen etf` | `cd tools/screen-pack && python scripts/generate_etf_episode.py` |
+| `python -m ting_tools screener analyze <名称或代码>` | `cd tools/stock-screener && python scripts/analyze_symbol.py <名称或代码>` |
+| `python -m ting_tools screener div-yield` | `cd tools/stock-screener && python scripts/div_yield.py` |
+| `python -m ting_tools screener etf-share` | `cd tools/stock-screener && python scripts/etf_market_share.py` |
+| `python -m ting_tools screener run --config <配置>.yaml` | `cd tools/stock-screener && python scripts/run_screener.py --config <配置>.yaml` |
+| `python -m ting_tools trends analyze` | `cd tools/platform-trends && python scripts/analyze_trends.py` |
+| `python -m ting_tools interactive --platform common generate --content examples/sample.json ...` | `cd tools/interactive-pack && python scripts/cli.py --platform common generate --content examples/sample.json ...` |
+| `python -m ting_tools speak generate examples/sample.json ...` | `cd tools/speak-pack && python scripts/generate_speak_html.py examples/sample.json ...` |
+| `python -m ting_tools english generate courses/frontend-workplace.json` | `cd tools/english-pack && python scripts/generate_practice.py courses/frontend-workplace.json` |
+| `python -m ting_tools english serve --port 8781` | `cd tools/english-pack && python scripts/serve_practice.py --port 8781` |
+
+相对路径：先按当前目录找，找不到再按对应工具目录找，所以在仓库根写 `examples/sample.json`、`courses/frontend-workplace.json` 也能找到工具目录里的样例。`stock-data` 是取数库，没有独立脚本入口。
+
+注意：`screen etf` 和 `screener etf-share` 对应的脚本不用 argparse，不带参数就会直接取数并写出结果；统一 CLI 对这两个子命令的 `--help` 只打印说明，不会执行脚本。
+
+## TypeScript CLI（迁移中）
+
+仓库根正在把统一入口迁到 TypeScript。**阶段 1 只提供脚手架和占位命令，不执行取数或生成**；已知子命令会提示「尚未迁移」。上面的 Python CLI（`python -m ting_tools` / `python ting.py`）和 `tools/` 下原命令都保留，仍可用。
+
+需要 **Node.js 18 或更高**。本机若默认是 Node 16，可用已安装的 nvm 版本，例如：
+
+```bash
+nvm use 22.14.0
+```
+
+安装依赖并运行（在仓库根）：
+
+```bash
+npm install
+npm run ting -- --help
+npm run ting -- screen --help
+npx ting --help
+# 或：npx tsx src/cli.ts --help
+```
+
+退出码：`0` 帮助；`2` 未知工具/子命令；`3` 已知命令但尚未迁移到 TypeScript。
+
+## TypeScript 迁移进度（对照 Python，不删旧实现）
+
+| 阶段 | 状态 | 内容 |
+| --- | --- | --- |
+| 1 | 完成 | 根目录 TS 脚手架 + 统一 CLI |
+| 2 | 完成 | stock-data：通达信 `.day`、gbbq.parquet 复权、日线对照 |
+| 3 | 完成 | stock-screener 官方 PE/PB/股息率口径（读东财本地 parquet） |
+| 4 | 进行中 | 已 TS：english/speak generate+serve、interactive、trends 离线、ETF 头部、股息率、指标/screener run（JSON+YAML）、valuation 单股/多股总览 HTML、低估值（只读 em_market）、录屏数据层。仍走 Python：screen-pack HTML（plotly，TS 需 --out）、ETF HTML/份额、trends 抓取、港股 PE、em_market 网络 sync |
+| 5 | 进行中 | 文档与弃用说明推进中；Python 全部保留作对照，勿删；正式 episodes 勿用冒烟输出污染 |
+
+需要 Node.js ≥ 18（可用 `nvm use 22.14.0`）。
+
+```bash
+npm install
+npm run typecheck
+npm run compare:day
+npm run compare:analysis
+npm run compare:indicators
+npm run compare:stock-snapshot
+npx tsx src/stock-screener/scripts/run-screener.ts --config D:/tmp/smoke-screener.yaml --out D:/tmp/ting-screener-yaml
+npx tsx src/stock-screener/scripts/analyze-symbol.ts 600519 --html --out D:/tmp/ting-valuation-smoke
+npm run analyze:symbol -- 600519
+npm run compare:etf-heads
+npm run english:generate -- --out /tmp/ting-english-smoke
+npm run speak:generate -- tools/speak-pack/examples/sample.json --out /tmp/ting-speak-smoke
+npm run trends:compare        # trends analyze 离线样本 Python vs TS
+npm run interactive:generate -- --content tools/interactive-pack/examples/sample.json --out /tmp/ting-interactive-smoke --no-zip
+npm run interactive:validate -- /tmp/ting-interactive-smoke
+npm run ting -- stock-data day 600519 --start 2024-01-02 --end 2024-01-04
+npm run ting -- screener analyze 300750
+```
+
+Python 入口仍可用：`python -m ting_tools` / `python ting.py`，以及各 `tools/*/scripts/...`。
+
 ## 声明
 
 - **生成数据仅供参考**，来自第三方公开源，可能滞后、缺失或有误；**不构成任何决策依据**，使用后果自负。

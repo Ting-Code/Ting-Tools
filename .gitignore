@@ -31,3 +31,8 @@ episodes/**/cache/
 # 根目录散落临时文件
 _*.csv
 _*.json
+
+# Node / TypeScript（不入库）
+node_modules/
+dist/
+*.tsbuildinfo
