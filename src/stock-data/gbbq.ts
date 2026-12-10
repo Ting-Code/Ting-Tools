@@ -27,13 +27,13 @@ function toDateIso(v: unknown): string | null {
 let cached: XdxrEvent[] | null = null;
 let cachedSource: string | null = null;
 
-/** 读取 Python 已解密的 gbbq.parquet（tools/stock-data/cache/tdx/）。 */
+/** 读取已解密的 gbbq.parquet（可选回退）（tools/stock-data/cache/tdx/）。 */
 export async function loadGbbqFromParquet(parquetPath?: string): Promise<XdxrEvent[]> {
   const p = parquetPath ?? gbbqParquetPath();
   if (!fs.existsSync(p)) {
     const src = tdxGbbq();
     throw new Error(
-      `找不到 gbbq.parquet: ${p}。请先用 Python 跑一次 load_gbbq() 生成解密缓存` +
+      `找不到 gbbq.parquet: ${p}。默认应使用 native 解密；若强制 parquet，请准备 gbbq.parquet 缓存` +
         (src ? `（源文件存在: ${src}）` : ''),
     );
   }

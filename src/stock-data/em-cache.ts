@@ -1,6 +1,6 @@
 /**
  * 只读东财本地 parquet 缓存（tools/stock-data/cache/em_*）。
- * 不请求网络；无文件则报错，提示先用 Python refresh 一次。
+ * 不请求网络；无文件则报错，提示先用 stock-data sync-em 刷新。
  * 港股：em_hk_profit / em_hk_balance；汇率：em_fx/HKDCNYC。
  */
 import fs from 'node:fs';
@@ -128,8 +128,8 @@ export async function readQuarterlyProfit(code: string): Promise<ProfitRow[]> {
   if (!fs.existsSync(p)) {
     throw new Error(
       isHk(code)
-        ? `无港股利润表缓存: ${p}（请先 python 跑 sync_hk_profit）`
-        : `无利润表缓存: ${p}（请先 python 跑 fetch_quarterly_profit）`,
+        ? `无港股利润表缓存: ${p}（请先 npm run ting -- stock-data sync-em symbol <港股代码> --force）`
+        : `无利润表缓存: ${p}（请先 npm run ting -- stock-data sync-em symbol <代码> --force）`,
     );
   }
   return normalizeProfitRows(await readParquetObjects(p));
@@ -173,7 +173,7 @@ export async function readDividends(code: string): Promise<DividendRow[]> {
 export async function readFxHkdcnyc(repoRoot = findRepoRoot()): Promise<FxRow[]> {
   const p = fxHkdcnycPath(repoRoot);
   if (!fs.existsSync(p)) {
-    throw new Error(`无汇率缓存: ${p}（请先 python 跑 fetch_fx_hkdcnyc）`);
+    throw new Error(`无汇率缓存: ${p}（请先 npm run ting -- stock-data sync-em fx --force）`);
   }
   const rows = await readParquetObjects(p);
   const out: FxRow[] = [];

@@ -1,10 +1,10 @@
 /**
- * 外网补 ETF 周份额：TS ensureWeeks（沪）+ ensureSzse（深）；--python 仍转发全量 Python。
+ * 外网补 ETF 周份额：TS ensureWeeks（沪）+ ensureSzse（深）。
  */
 import { GROUPS, weeklyOhlc } from '../etf-share-offline.js';
 import { ensureWeeks } from '../etf-ensure-weeks.js';
 import { ensureSzse } from '../etf-ensure-szse.js';
-import { ETF_SHARE_NETWORK_STATUS, refreshEtfShareViaPython } from '../etf-share-network.js';
+import { ETF_SHARE_NETWORK_STATUS } from '../etf-share-network.js';
 import { findRepoRoot } from '../../shared/paths.js';
 import { loadSecurityNames } from '../../stock-data/names.js';
 import { fetchIndexDaily } from '../../stock-data/market.js';
@@ -48,19 +48,14 @@ async function refreshTs(): Promise<number> {
 }
 
 async function main(): Promise<number> {
-  const py = process.argv.includes('--python');
-  if (py) {
-    console.log(JSON.stringify(ETF_SHARE_NETWORK_STATUS, null, 2));
-    console.log('转发 Python 全量刷新…');
-    const r = refreshEtfShareViaPython(findRepoRoot());
-    if (r.stdout) process.stdout.write(r.stdout);
-    if (r.stderr) process.stderr.write(r.stderr);
-    return r.ok ? 0 : r.status && r.status !== 0 ? r.status : 1;
+  if (process.argv.includes('--python')) {
+    console.error('--python 回退已移除；请直接运行 TS --refresh。');
+    return 2;
   }
   try {
     return await refreshTs();
   } catch (e) {
-    console.error('TS 刷新失败，可加 --python 回退：', e instanceof Error ? e.message : e);
+    console.error('TS 刷新失败：', e instanceof Error ? e.message : e);
     return 1;
   }
 }

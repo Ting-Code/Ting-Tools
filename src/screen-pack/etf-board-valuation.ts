@@ -127,7 +127,7 @@ export function buildBoardValuationsFromCache(asof: string, repoRoot = findRepoR
   if (!dir) {
     throw new Error(
       `无板块估值缓存 cache/etf_board_valuation_*（asof<=${asof}）。` +
-        `请先用 Python：python tools/screen-pack/scripts/generate_etf_episode.py 或 etf_valuation 写缓存。` +
+        `请先运行 refresh-board-valuation 或准备 cache/etf_board_valuation_*` +
         `乐咕外网拉取未迁到 TS。`,
     );
   }

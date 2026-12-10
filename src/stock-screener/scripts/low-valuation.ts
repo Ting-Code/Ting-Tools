@@ -13,6 +13,7 @@ import { loadMarketPanels } from '../market-panel.js';
 import { buildValuationSeries, percentile } from '../analysis.js';
 import { writeRun } from '../cache-io.js';
 import { loadSecurityNames } from '../../stock-data/names.js';
+import { syncMarketMainRange } from '../../stock-data/em-sync.js';
 
 const BOARD_CN: Record<string, string> = {
   main: '主板',
@@ -108,8 +109,8 @@ function analyzeOne(
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
   if (args.includes('-h') || args.includes('--help')) {
-    console.log('用法: low-valuation [--out D:\\tmp\\...] [--limit N] [--pe-max 20] [--pb-max 20] [--min-points 12]');
-    console.log('只读本地 em_market + 通达信；不 sync 外网。冒烟请 --out 到 D:\\tmp 并加 --limit。');
+    console.log('用法: low-valuation [--out D:\\tmp\\...] [--limit N] [--pe-max 20] [--pb-max 20] [--min-points 12] [--refresh-financials] [--fetch-workers N]');
+    console.log('默认只读本地 em_market + 通达信；--refresh-financials 用 TS 同步东财全市场季度。');
     return 0;
   }
   const peMax = Number(argValue(args, '--pe-max') ?? 20);
@@ -118,6 +119,12 @@ async function main(): Promise<number> {
   const limit = Number(argValue(args, '--limit') ?? 0);
   const out = argValue(args, '--out');
   const vipdoc = argValue(args, '--vipdoc');
+  const refreshFinancials = args.includes('--refresh-financials');
+  const fetchWorkers = Number(argValue(args, '--fetch-workers') ?? 3);
+  if (refreshFinancials) {
+    console.log('[refresh-financials] sync em_market via TypeScript...');
+    await syncMarketMainRange({ force: true, concurrency: fetchWorkers });
+  }
 
   const t0 = Date.now();
   const panels = await loadMarketPanels();
@@ -174,7 +181,7 @@ async function main(): Promise<number> {
         universe: universe.length,
         panels: panels.size,
         hit_size: hits.length,
-        note: 'TS low-valuation；只读本地 cache，未 sync 东财',
+        note: refreshFinancials ? 'TS low-valuation；已 --refresh-financials' : 'TS low-valuation；只读本地 cache',
         source: 'typescript',
       },
       { outDir: out, asof: (hits[0]?.asof as string) || null, repoRoot: findRepoRoot() },

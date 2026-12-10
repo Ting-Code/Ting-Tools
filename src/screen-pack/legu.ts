@@ -1,7 +1,7 @@
 /**
  * 乐咕乐股 PE/PB 拉取（对齐 akshare stock_*_pe/pb_lg）。
  * token = hash_code.hex(today)；请求带页面 CSRF。
- * 失败时请继续用 Python etf_valuation / generate_etf_episode。
+ * 失败时检查网络/乐咕 CSRF；页面仍可读本地 valuation 缓存。
  */
 import fs from 'node:fs';
 import path from 'node:path';
